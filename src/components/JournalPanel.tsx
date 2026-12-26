@@ -15,6 +15,7 @@ interface JournalPanelProps {
   lastCloudSyncLabel: string | null;
   onSaveNow: () => void;
   onResetGame: () => void;
+  onOpenCollection: () => void;
 }
 
 const STAGE_ORDER: GrowthStage[] = ['kitten', 'junior', 'adult', 'elder'];
@@ -26,6 +27,7 @@ export function JournalPanel({
   lastCloudSyncLabel,
   onSaveNow,
   onResetGame,
+  onOpenCollection,
 }: JournalPanelProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const currentStageIdx = STAGE_ORDER.indexOf(cat.stage);
@@ -155,11 +157,20 @@ export function JournalPanel({
 
       {/* Achievements grid */}
       <div className="pixel-panel p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-pixel text-xl text-[#3B281E]">成长徽章</h2>
-          <span className="text-xs text-[#786051] font-mono tabular-nums">
-            已达成 {cat.unlockedAchievements.length} / {ACHIEVEMENTS.length}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-3">
+            <h2 className="font-pixel text-xl text-[#3B281E]">成长徽章</h2>
+            <span className="text-xs text-[#786051] font-mono tabular-nums">
+              已达成 {cat.unlockedAchievements.length} / {ACHIEVEMENTS.length}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenCollection}
+            className="text-xs font-semibold text-[#B9503A] hover:underline whitespace-nowrap"
+          >
+            前往完整图鉴
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

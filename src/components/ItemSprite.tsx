@@ -1,7 +1,7 @@
-import type { FoodId, ToyId } from '../types/game';
+import type { CollectibleToyId, FoodId } from '../types/game';
 
 interface ItemSpriteProps {
-  kind: FoodId | ToyId;
+  kind: FoodId | CollectibleToyId;
   size?: number;
 }
 
@@ -79,6 +79,61 @@ export function ItemSprite({ kind, size = 32 }: ItemSpriteProps) {
           <path d="M18 14L20 12" stroke="#EC4034" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 2" />
           <rect x="6" y="18" width="13" height="6" rx="2" transform="rotate(-40 12.5 21)" fill="#6E7C8C" stroke="#38221A" strokeWidth="1.8" />
           <circle cx="11.5" cy="21.5" r="1.4" fill="#F2C14E" />
+        </svg>
+      );
+    case 'bellball':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <circle cx="16" cy="16" r="10.5" fill="#F5CB5C" stroke="#38221A" strokeWidth="2" />
+          <path d="M6.5 16H25.5" stroke="#D49B2A" strokeWidth="2.5" />
+          <circle cx="16" cy="16" r="4" fill="#FFF8E2" stroke="#38221A" strokeWidth="1.6" />
+          <circle cx="16" cy="16" r="1.6" fill="#38221A" />
+          <path d="M10.5 10C12.5 8 15 7.5 17 8" stroke="#FFFDF7" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'mouse':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <path d="M23 20C27 21 29 17 27 14" stroke="#E59FA3" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <ellipse cx="15" cy="19" rx="9" ry="6.5" fill="#9AA8B8" stroke="#38221A" strokeWidth="2" />
+          <circle cx="12" cy="12.5" r="3.4" fill="#9AA8B8" stroke="#38221A" strokeWidth="1.8" />
+          <circle cx="12" cy="12.5" r="1.6" fill="#E59FA3" />
+          <circle cx="9.5" cy="18" r="1.4" fill="#38221A" />
+          <circle cx="6.2" cy="19.5" r="1.5" fill="#E07C8E" />
+          <path d="M18 11V13M16 9.5C16 8.5 18 8.5 18 9.5C18 8.5 20 8.5 20 9.5" stroke="#E6A23C" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'box':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <path d="M6 13L16 9L26 13V24L16 28L6 24V13Z" fill="#D4A676" stroke="#38221A" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M6 13L16 17L26 13" stroke="#38221A" strokeWidth="1.8" fill="none" />
+          <path d="M16 17V28" stroke="#38221A" strokeWidth="1.8" />
+          <path d="M6 13L2 10L11 6L16 9" fill="#E6BE91" stroke="#38221A" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M26 13L30 10L21 6L16 9" fill="#E6BE91" stroke="#38221A" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M10.5 20.5H12.5M19.5 21.5H21.5" stroke="#8C5D32" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'butterfly':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <ellipse cx="10.5" cy="13" rx="6" ry="5.5" transform="rotate(-18 10.5 13)" fill="#F7A8C4" stroke="#38221A" strokeWidth="1.8" />
+          <ellipse cx="21.5" cy="13" rx="6" ry="5.5" transform="rotate(18 21.5 13)" fill="#8EC8E8" stroke="#38221A" strokeWidth="1.8" />
+          <ellipse cx="11.5" cy="21" rx="4.5" ry="4" transform="rotate(15 11.5 21)" fill="#F6D58E" stroke="#38221A" strokeWidth="1.8" />
+          <ellipse cx="20.5" cy="21" rx="4.5" ry="4" transform="rotate(-15 20.5 21)" fill="#C5A8E8" stroke="#38221A" strokeWidth="1.8" />
+          <rect x="14.5" y="10" width="3" height="14" rx="1.5" fill="#38221A" />
+          <path d="M15 10L12.5 6.5M17 10L19.5 6.5" stroke="#38221A" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      );
+    case 'castle':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <rect x="5" y="25" width="22" height="3.5" rx="1.5" fill="#C9A27C" stroke="#38221A" strokeWidth="1.8" />
+          <rect x="9" y="15" width="14" height="10" rx="1.5" fill="#F8E7D2" stroke="#38221A" strokeWidth="1.8" />
+          <path d="M13.5 25V20.5C13.5 19.1 18.5 19.1 18.5 20.5V25" fill="#4A3525" />
+          <rect x="7" y="12" width="18" height="3.5" rx="1.5" fill="#E397A8" stroke="#38221A" strokeWidth="1.8" />
+          <rect x="14" y="7" width="4" height="5.5" fill="#D4B07A" stroke="#38221A" strokeWidth="1.6" />
+          <ellipse cx="16" cy="6" rx="7" ry="2.6" fill="#FFFDF7" stroke="#38221A" strokeWidth="1.8" />
         </svg>
       );
   }

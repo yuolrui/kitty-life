@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Fish,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { CatPortrait } from './components/CatPortrait';
+import { CollectionPanel } from './components/CollectionPanel';
 import { CustomizePanel } from './components/CustomizePanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ItemSprite } from './components/ItemSprite';
@@ -32,8 +33,10 @@ import {
 } from './firebase/service';
 import {
   ACHIEVEMENTS,
+  BREED_CODEX,
   FOOD_ITEMS,
   MOOD_META,
+  RARE_TOY_CODEX,
   STAGE_META,
   TOY_ITEMS,
   clampInt,
@@ -44,14 +47,38 @@ import {
   xpForLevel,
   type ActionMode,
   type ActiveTab,
+  type BreedCodexItem,
   type CatAppearance,
   type CatState,
+  type CollectibleToyId,
   type FoodItem,
+  type FurId,
   type GrowthStage,
+  type RareToyCodexItem,
   type ToyId,
 } from './types/game';
 
 const STORAGE_KEY = 'pixel_meow_save_v1';
+const COLLECTION_STORAGE_KEY = 'pixel_meow_collection_v1';
+
+interface CollectionSave {
+  redeemedBreeds: FurId[];
+  redeemedToys: CollectibleToyId[];
+}
+
+function loadCollectionSave(): CollectionSave {
+  try {
+    const raw = localStorage.getItem(COLLECTION_STORAGE_KEY);
+    if (!raw) return { redeemedBreeds: [], redeemedToys: [] };
+    const parsed = JSON.parse(raw) as Partial<CollectionSave>;
+    return {
+      redeemedBreeds: Array.isArray(parsed.redeemedBreeds) ? parsed.redeemedBreeds : [],
+      redeemedToys: Array.isArray(parsed.redeemedToys) ? parsed.redeemedToys : [],
+    };
+  } catch {
+    return { redeemedBreeds: [], redeemedToys: [] };
+  }
+}
 
 function loadLocalCat(): CatState {
   try {
@@ -145,6 +172,7 @@ function applyXpAndLevel(
 
 function CatGameApp() {
   const [cat, setCat] = useState<CatState>(() => loadLocalCat());
+  const [collectionSave, setCollectionSave] = useState<CollectionSave>(() => loadCollectionSave());
   const [activeTab, setActiveTab] = useState<ActiveTab>('room');
   const [actionMode, setActionMode] = useState<ActionMode>('idle');
   const [selectedToy, setSelectedToy] = useState<ToyId>('wand');
@@ -193,6 +221,36 @@ function CatGameApp() {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [cat]);
+
+  // Persist manually unlocked collection entries locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLECTION_STORAGE_KEY, JSON.stringify(collectionSave));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [collectionSave]);
+
+  const unlockedBreeds = useMemo(() => {
+    const set = new Set<FurId>(collectionSave.redeemedBreeds);
+    set.add(cat.furId);
+    for (const breed of BREED_CODEX) {
+      if (breed.checkUnlock(cat)) {
+        set.add(breed.furId);
+      }
+    }
+    return set;
+  }, [cat, collectionSave.redeemedBreeds]);
+
+  const unlockedToys = useMemo(() => {
+    const set = new Set<CollectibleToyId>(collectionSave.redeemedToys);
+    for (const toy of RARE_TOY_CODEX) {
+      if (toy.checkUnlock(cat)) {
+        set.add(toy.id);
+      }
+    }
+    return set;
+  }, [cat, collectionSave.redeemedToys]);
 
   // Listen to Firebase Auth readiness & hydrate cloud save if newer/higher progress
   useEffect(() => {
@@ -483,12 +541,114 @@ function CatGameApp() {
     void handleCloudSave(true, updated);
   };
 
+  const handleSwitchBreed = (breed: BreedCodexItem) => {
+    soundEngine.playMeow(cat.stage);
+    const updated: CatState = {
+      ...cat,
+      furId: breed.furId,
+      patternId: breed.signaturePattern,
+      eyeId: breed.signatureEye,
+      accessoryId: breed.signatureAccessory,
+      roomId: breed.signatureRoom,
+      lastSavedAt: Date.now(),
+      recentLogs: appendLog(cat, `在图鉴中切换为「${breed.name}」造型。`),
+    };
+    setCat(updated);
+    showToast(`已切换为「${breed.name}」造型`);
+    void handleCloudSave(true, updated);
+  };
+
+  const handleRedeemBreed = (breed: BreedCodexItem) => {
+    if (cat.coins < breed.coinCost) {
+      soundEngine.playClick();
+      showToast('小鱼币不够啦，多陪猫咪互动赚币吧');
+      return;
+    }
+    soundEngine.playLevelUp();
+    setCollectionSave((prev) => ({
+      ...prev,
+      redeemedBreeds: Array.from(new Set([...prev.redeemedBreeds, breed.furId])),
+    }));
+    setCat((prev) => ({
+      ...prev,
+      coins: clampInt(prev.coins - breed.coinCost, 0, 999999),
+      lastSavedAt: Date.now(),
+      recentLogs: appendLog(prev, `在图鉴解锁了新猫咪品种「${breed.name}」。`),
+    }));
+    showToast(`成功收录新品种「${breed.name}」`);
+  };
+
+  const handleRedeemToy = (toy: RareToyCodexItem) => {
+    if (cat.coins < toy.coinCost) {
+      soundEngine.playClick();
+      showToast('小鱼币不够啦，多陪猫咪互动赚币吧');
+      return;
+    }
+    soundEngine.playLevelUp();
+    setCollectionSave((prev) => ({
+      ...prev,
+      redeemedToys: Array.from(new Set([...prev.redeemedToys, toy.id])),
+    }));
+    setCat((prev) => ({
+      ...prev,
+      coins: clampInt(prev.coins - toy.coinCost, 0, 999999),
+      lastSavedAt: Date.now(),
+      recentLogs: appendLog(prev, `在图鉴解锁了稀有玩具「${toy.name}」。`),
+    }));
+    showToast(`成功解锁稀有玩具「${toy.name}」`);
+  };
+
+  const handleUseToy = (toy: RareToyCodexItem) => {
+    soundEngine.playToy();
+    setActiveTab('room');
+    if (toy.playableToyId) {
+      setActionMode('play');
+      setSelectedToy(toy.playableToyId);
+      if (toy.playableToyId === 'yarn') {
+        window.setTimeout(() => roomRef.current?.triggerThrowYarn(), 80);
+      }
+      showToast(`已拿出「${toy.name}」，快陪猫咪玩吧`);
+      return;
+    }
+
+    setActionMode('idle');
+    const reward =
+      toy.id === 'castle'
+        ? { xp: 28, happy: 10, energy: 20, bond: 8 }
+        : toy.id === 'butterfly'
+          ? { xp: 22, happy: 18, energy: 0, bond: 7 }
+          : toy.id === 'mouse'
+            ? { xp: 15, happy: 12, energy: 0, bond: 5 }
+            : toy.id === 'box'
+              ? { xp: 14, happy: 10, energy: 14, bond: 5 }
+              : { xp: 12, happy: 10, energy: 0, bond: 4 };
+
+    commitInteraction((prev) => ({
+      next: {
+        ...prev,
+        happiness: prev.happiness + reward.happy,
+        energy: prev.energy + reward.energy,
+        bond: clampInt(prev.bond + reward.bond, 0, 99999),
+        totalPlays: prev.totalPlays + 1,
+      },
+      xpGain: reward.xp,
+      coinsGain: 2,
+      logText: `用稀有玩具「${toy.name}」逗猫 · 经验 +${reward.xp}`,
+    }));
+    window.setTimeout(() => {
+      roomRef.current?.triggerCelebrate(toy.name);
+    }, 90);
+    showToast(`「${toy.name}」好有趣！经验 +${reward.xp}`);
+  };
+
   const handleResetGame = () => {
     soundEngine.playClick();
     const fresh = createInitialCatState();
     setCat(fresh);
+    setCollectionSave({ redeemedBreeds: [], redeemedToys: [] });
     setActionMode('idle');
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    localStorage.removeItem(COLLECTION_STORAGE_KEY);
     showToast('已重置小屋，重新迎接小奶猫吧');
   };
 
@@ -527,12 +687,13 @@ function CatGameApp() {
             像素喵呜
           </button>
 
-          {/* Zone 2: 4 clean single-line navigation links */}
-          <nav className="flex items-center gap-4 sm:gap-7 text-sm font-medium overflow-x-auto">
+          {/* Zone 2: 5 clean single-line navigation links */}
+          <nav className="flex items-center gap-4 sm:gap-6 text-sm font-medium overflow-x-auto">
             {(
               [
                 { id: 'room', label: '小屋' },
                 { id: 'customize', label: '装扮' },
+                { id: 'collection', label: '图鉴' },
                 { id: 'leaderboard', label: '排行榜' },
                 { id: 'journal', label: '成长日记' },
               ] as { id: ActiveTab; label: string }[]
@@ -974,6 +1135,18 @@ function CatGameApp() {
           />
         )}
 
+        {activeTab === 'collection' && (
+          <CollectionPanel
+            cat={cat}
+            unlockedBreeds={unlockedBreeds}
+            unlockedToys={unlockedToys}
+            onSwitchBreed={handleSwitchBreed}
+            onRedeemBreed={handleRedeemBreed}
+            onRedeemToy={handleRedeemToy}
+            onUseToy={handleUseToy}
+          />
+        )}
+
         {activeTab === 'journal' && (
           <JournalPanel
             cat={cat}
@@ -982,6 +1155,10 @@ function CatGameApp() {
             lastCloudSyncLabel={lastCloudSyncLabel}
             onSaveNow={() => void handleCloudSave(false)}
             onResetGame={handleResetGame}
+            onOpenCollection={() => {
+              soundEngine.playClick();
+              setActiveTab('collection');
+            }}
           />
         )}
       </main>

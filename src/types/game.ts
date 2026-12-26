@@ -33,11 +33,21 @@ export type MoodState =
   | 'sleepy'
   | 'bored';
 
-export type ActiveTab = 'room' | 'customize' | 'leaderboard' | 'journal';
+export type ActiveTab = 'room' | 'customize' | 'collection' | 'leaderboard' | 'journal';
 
 export type ActionMode = 'idle' | 'feed' | 'pet' | 'play' | 'nap';
 
 export type ToyId = 'wand' | 'yarn' | 'laser';
+
+export type CollectibleToyId =
+  | ToyId
+  | 'bellball'
+  | 'mouse'
+  | 'box'
+  | 'butterfly'
+  | 'castle';
+
+export type Rarity = 'common' | 'rare' | 'legendary';
 
 export type FoodId = 'fish' | 'can' | 'milk' | 'cake';
 
@@ -118,7 +128,35 @@ export interface AchievementDef {
   id: string;
   title: string;
   desc: string;
+  rarity: Rarity;
   check: (state: CatState) => boolean;
+  progress: (state: CatState) => { current: number; target: number };
+}
+
+export interface BreedCodexItem {
+  furId: FurId;
+  name: string;
+  rarity: Rarity;
+  signaturePattern: PatternId;
+  signatureEye: EyeId;
+  signatureAccessory: AccessoryId;
+  signatureRoom: RoomId;
+  personality: string;
+  unlockHint: string;
+  coinCost: number;
+  checkUnlock: (state: CatState) => boolean;
+}
+
+export interface RareToyCodexItem {
+  id: CollectibleToyId;
+  name: string;
+  rarity: Rarity;
+  playableToyId?: ToyId;
+  desc: string;
+  bonusText: string;
+  unlockHint: string;
+  coinCost: number;
+  checkUnlock: (state: CatState) => boolean;
 }
 
 // Validation constants synchronized verbatim with firebase-blueprint.json
@@ -206,18 +244,217 @@ export const MOOD_META: Record<MoodState, { label: string; color: string; bg: st
   bored: { label: '想玩耍', color: '#7D604E', bg: '#EFE6DA', hint: '晃动逗猫棒陪它玩一会' },
 };
 
+export const RARITY_META: Record<Rarity, { label: string; color: string }> = {
+  common: { label: '常见', color: '#5C8F6A' },
+  rare: { label: '稀有', color: '#4A7EB0' },
+  legendary: { label: '传说', color: '#C47C1A' },
+};
+
+export const BREED_CODEX: BreedCodexItem[] = [
+  {
+    furId: 'orange',
+    name: '元气橘猫',
+    rarity: 'common',
+    signaturePattern: 'tabby',
+    signatureEye: 'amber',
+    signatureAccessory: 'bell',
+    signatureRoom: 'sunny',
+    personality: '热爱晒太阳与小鱼干，呼噜声像温暖的小马达。',
+    unlockHint: '默认解锁',
+    coinCost: 0,
+    checkUnlock: () => true,
+  },
+  {
+    furId: 'tuxedo',
+    name: '绅士奶牛猫',
+    rarity: 'common',
+    signaturePattern: 'bicolor',
+    signatureEye: 'emerald',
+    signatureAccessory: 'bow',
+    signatureRoom: 'sunny',
+    personality: '自带礼服与白手套，偶尔会做出搞笑的小跳跃。',
+    unlockHint: '累计喂食 3 次',
+    coinCost: 15,
+    checkUnlock: (s) => s.totalFeeds >= 3,
+  },
+  {
+    furId: 'calico',
+    name: '好运三花猫',
+    rarity: 'common',
+    signaturePattern: 'spotted',
+    signatureEye: 'amber',
+    signatureAccessory: 'flower',
+    signatureRoom: 'sakura',
+    personality: '毛色像打翻的秋日调色盘，据说能带来满满好运。',
+    unlockHint: '累计抚摸 5 次',
+    coinCost: 20,
+    checkUnlock: (s) => s.totalPets >= 5,
+  },
+  {
+    furId: 'cream',
+    name: '仙气布偶猫',
+    rarity: 'rare',
+    signaturePattern: 'bicolor',
+    signatureEye: 'sky',
+    signatureAccessory: 'scarf',
+    signatureRoom: 'sunny',
+    personality: '性格粘人软糯，蓝眼睛里仿佛盛着晴朗的天空。',
+    unlockHint: '累计玩耍 6 次',
+    coinCost: 35,
+    checkUnlock: (s) => s.totalPlays >= 6,
+  },
+  {
+    furId: 'blue',
+    name: '优雅俄罗斯蓝猫',
+    rarity: 'rare',
+    signaturePattern: 'solid',
+    signatureEye: 'emerald',
+    signatureAccessory: 'bell',
+    signatureRoom: 'starlight',
+    personality: '毛茸茸的蓝灰色绒毛，微笑着看窗外的静谧月色。',
+    unlockHint: '达到 Lv.4（幼猫期）',
+    coinCost: 45,
+    checkUnlock: (s) => s.level >= 4,
+  },
+  {
+    furId: 'black',
+    name: '星夜小黑猫',
+    rarity: 'rare',
+    signaturePattern: 'solid',
+    signatureEye: 'odd',
+    signatureAccessory: 'wizard',
+    signatureRoom: 'starlight',
+    personality: '拥有神秘的异瞳双眸，是阁楼夜晚最灵巧的小巫师。',
+    unlockHint: '亲密度达到 80',
+    coinCost: 60,
+    checkUnlock: (s) => s.bond >= 80,
+  },
+  {
+    furId: 'sakura',
+    name: '限定樱粉团子',
+    rarity: 'legendary',
+    signaturePattern: 'bicolor',
+    signatureEye: 'berry',
+    signatureAccessory: 'flower',
+    signatureRoom: 'sakura',
+    personality: '如同落入茶室的一瓣樱花，走过的地方会飘起花香。',
+    unlockHint: '达到 Lv.8（成猫期）',
+    coinCost: 90,
+    checkUnlock: (s) => s.level >= 8,
+  },
+  {
+    furId: 'matcha',
+    name: '传说抹茶奶糕',
+    rarity: 'legendary',
+    signaturePattern: 'spotted',
+    signatureEye: 'odd',
+    signatureAccessory: 'crown',
+    signatureRoom: 'sakura',
+    personality: '只在温暖春日现身的稀有小猫，头戴闪耀的小皇冠。',
+    unlockHint: '达到 Lv.12 或亲密度 200',
+    coinCost: 120,
+    checkUnlock: (s) => s.level >= 12 || s.bond >= 200,
+  },
+];
+
+export const RARE_TOY_CODEX: RareToyCodexItem[] = [
+  {
+    id: 'wand',
+    name: '羽毛逗猫棒',
+    rarity: 'common',
+    playableToyId: 'wand',
+    desc: '飘逸的暖色羽毛与清脆小铃铛，是最百玩不厌的经典玩具。',
+    bonusText: '可在小屋直接挥动逗猫',
+    unlockHint: '默认解锁',
+    coinCost: 0,
+    checkUnlock: () => true,
+  },
+  {
+    id: 'yarn',
+    name: '手织毛线球',
+    rarity: 'common',
+    playableToyId: 'yarn',
+    desc: '圆滚滚的珊瑚红毛线球，会在木地板上弹跳滚动。',
+    bonusText: '可在小屋点击抛出弹跳',
+    unlockHint: '默认解锁',
+    coinCost: 0,
+    checkUnlock: () => true,
+  },
+  {
+    id: 'laser',
+    name: '红点激光笔',
+    rarity: 'common',
+    playableToyId: 'laser',
+    desc: '追逐不停歇的神秘小红点，让猫咪化身闪电小猎手。',
+    bonusText: '可在小屋引导猫咪狂奔',
+    unlockHint: '默认解锁',
+    coinCost: 0,
+    checkUnlock: () => true,
+  },
+  {
+    id: 'bellball',
+    name: '叮咚响铃球',
+    rarity: 'rare',
+    desc: '每滚动一次都会发出清亮铃声，让小猫兴奋地歪头倾听。',
+    bonusText: '试用可获 +12 经验与 +10 心情',
+    unlockHint: '累计玩耍 4 次',
+    coinCost: 25,
+    checkUnlock: (s) => s.totalPlays >= 4,
+  },
+  {
+    id: 'mouse',
+    name: '复古发条鼠',
+    rarity: 'rare',
+    desc: '拧紧发条就会哒哒奔跑的布偶小鼠，深受猫科小伙伴喜爱。',
+    bonusText: '试用可获 +15 经验与 +12 心情',
+    unlockHint: '累计抚摸 12 次',
+    coinCost: 40,
+    checkUnlock: (s) => s.totalPets >= 12,
+  },
+  {
+    id: 'box',
+    name: '神秘瓦楞纸箱',
+    rarity: 'rare',
+    desc: '对猫咪拥有无法解释的魔力，只要放出来就忍不住钻进去。',
+    bonusText: '试用可获 +14 经验与 +14 精力',
+    unlockHint: '累计喂食 6 次',
+    coinCost: 45,
+    checkUnlock: (s) => s.totalFeeds >= 6,
+  },
+  {
+    id: 'butterfly',
+    name: '幻彩发条蝶',
+    rarity: 'legendary',
+    desc: '翩翩起舞的虹彩机械蝴蝶，阳光下会折射出梦幻细闪。',
+    bonusText: '试用可获 +22 经验与 +18 心情',
+    unlockHint: '亲密度达到 120',
+    coinCost: 75,
+    checkUnlock: (s) => s.bond >= 120,
+  },
+  {
+    id: 'castle',
+    name: '云朵猫爬架',
+    rarity: 'legendary',
+    desc: '蓬松绵软的梦幻高塔，让每一只小猫都能俯瞰自己的小屋王国。',
+    bonusText: '试用可获 +28 经验与 +20 精力',
+    unlockHint: '达到 Lv.10',
+    coinCost: 110,
+    checkUnlock: (s) => s.level >= 10,
+  },
+];
+
 export const ACHIEVEMENTS: AchievementDef[] = [
-  { id: 'first_feed', title: '初次投喂', desc: '第一次给猫咪喂食', check: (s) => s.totalFeeds >= 1 },
-  { id: 'first_pet', title: '呼噜启程', desc: '第一次抚摸猫咪', check: (s) => s.totalPets >= 1 },
-  { id: 'first_play', title: '快乐玩伴', desc: '第一次陪猫咪玩耍', check: (s) => s.totalPlays >= 1 },
-  { id: 'pet_20', title: '揉猫大师', desc: '累计抚摸猫咪 20 次', check: (s) => s.totalPets >= 20 },
-  { id: 'feed_10', title: '金牌铲屎官', desc: '累计喂食猫咪 10 次', check: (s) => s.totalFeeds >= 10 },
-  { id: 'play_15', title: '逗猫达人', desc: '累计陪玩互动 15 次', check: (s) => s.totalPlays >= 15 },
-  { id: 'stage_junior', title: '长大一点点', desc: '猫咪成长至幼猫期 (Lv.4)', check: (s) => s.level >= 4 },
-  { id: 'stage_adult', title: '毛绒大喵', desc: '猫咪成长至成猫期 (Lv.8)', check: (s) => s.level >= 8 },
-  { id: 'stage_elder', title: '皇冠猫传说', desc: '猫咪晋升皇冠猫 (Lv.15)', check: (s) => s.level >= 15 },
-  { id: 'bond_200', title: '心有灵犀', desc: '亲密度达到 200', check: (s) => s.bond >= 200 },
-  { id: 'rich_cat', title: '小鱼大亨', desc: '同时拥有 100 小鱼币', check: (s) => s.coins >= 100 },
+  { id: 'first_feed', title: '初次投喂', desc: '第一次给猫咪喂食', rarity: 'common', check: (s) => s.totalFeeds >= 1, progress: (s) => ({ current: Math.min(1, s.totalFeeds), target: 1 }) },
+  { id: 'first_pet', title: '呼噜启程', desc: '第一次抚摸猫咪', rarity: 'common', check: (s) => s.totalPets >= 1, progress: (s) => ({ current: Math.min(1, s.totalPets), target: 1 }) },
+  { id: 'first_play', title: '快乐玩伴', desc: '第一次陪猫咪玩耍', rarity: 'common', check: (s) => s.totalPlays >= 1, progress: (s) => ({ current: Math.min(1, s.totalPlays), target: 1 }) },
+  { id: 'pet_20', title: '揉猫大师', desc: '累计抚摸猫咪 20 次', rarity: 'rare', check: (s) => s.totalPets >= 20, progress: (s) => ({ current: Math.min(20, s.totalPets), target: 20 }) },
+  { id: 'feed_10', title: '金牌铲屎官', desc: '累计喂食猫咪 10 次', rarity: 'rare', check: (s) => s.totalFeeds >= 10, progress: (s) => ({ current: Math.min(10, s.totalFeeds), target: 10 }) },
+  { id: 'play_15', title: '逗猫达人', desc: '累计陪玩互动 15 次', rarity: 'rare', check: (s) => s.totalPlays >= 15, progress: (s) => ({ current: Math.min(15, s.totalPlays), target: 15 }) },
+  { id: 'stage_junior', title: '长大一点点', desc: '猫咪成长至幼猫期 (Lv.4)', rarity: 'common', check: (s) => s.level >= 4, progress: (s) => ({ current: Math.min(4, s.level), target: 4 }) },
+  { id: 'stage_adult', title: '毛绒大喵', desc: '猫咪成长至成猫期 (Lv.8)', rarity: 'rare', check: (s) => s.level >= 8, progress: (s) => ({ current: Math.min(8, s.level), target: 8 }) },
+  { id: 'stage_elder', title: '皇冠猫传说', desc: '猫咪晋升皇冠猫 (Lv.15)', rarity: 'legendary', check: (s) => s.level >= 15, progress: (s) => ({ current: Math.min(15, s.level), target: 15 }) },
+  { id: 'bond_200', title: '心有灵犀', desc: '亲密度达到 200', rarity: 'legendary', check: (s) => s.bond >= 200, progress: (s) => ({ current: Math.min(200, s.bond), target: 200 }) },
+  { id: 'rich_cat', title: '小鱼大亨', desc: '同时拥有 100 小鱼币', rarity: 'rare', check: (s) => s.coins >= 100, progress: (s) => ({ current: Math.min(100, s.coins), target: 100 }) },
 ];
 
 export function xpForLevel(level: number): number {
