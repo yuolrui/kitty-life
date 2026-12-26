@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitive Helpers ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFur(val) {
+      return val is string && val in ['orange', 'tuxedo', 'calico', 'cream', 'black', 'blue', 'sakura', 'matcha'];
+    }
+
+    function isValidPattern(val) {
+      return val is string && val in ['solid', 'tabby', 'spotted', 'bicolor'];
+    }
+
+    function isValidEye(val) {
+      return val is string && val in ['amber', 'emerald', 'sky', 'berry', 'odd'];
+    }
+
+    function isValidAccessory(val) {
+      return val is string && val in ['none', 'bell', 'bow', 'crown', 'scarf', 'flower', 'wizard'];
+    }
+
+    function isValidRoom(val) {
+      return val is string && val in ['sunny', 'sakura', 'starlight'];
+    }
+
+    function isValidStage(val) {
+      return val is string && val in ['kitten', 'junior', 'adult', 'elder'];
+    }
+
+    function isValidMood(val) {
+      return val is string && val in ['ecstatic', 'happy', 'calm', 'hungry', 'sleepy', 'bored'];
+    }
+
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidAchievements(list) {
+      return list is list && (
+        list.size() == 0 ||
+        (list.size() <= 16 && list[0] is string && list[0].size() <= 40)
+      );
+    }
+
+    function isValidCatSave(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'name', 'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+        'level', 'xp', 'stage', 'mood', 'hunger', 'happiness', 'energy',
+        'bond', 'coins', 'totalFeeds', 'totalPets', 'totalPlays', 'streakDays',
+        'unlockedAchievements', 'shoutout', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerUid', 'name', 'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+        'level', 'xp', 'stage', 'mood', 'hunger', 'happiness', 'energy',
+        'bond', 'coins', 'totalFeeds', 'totalPets', 'totalPlays', 'streakDays',
+        'unlockedAchievements', 'shoutout', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 16 &&
+      isValidFur(data.furId) &&
+      isValidPattern(data.patternId) &&
+      isValidEye(data.eyeId) &&
+      isValidAccessory(data.accessoryId) &&
+      isValidRoom(data.roomId) &&
+      isIntInRange(data.level, 1, 99) &&
+      isIntInRange(data.xp, 0, 999999) &&
+      isValidStage(data.stage) &&
+      isValidMood(data.mood) &&
+      isIntInRange(data.hunger, 0, 100) &&
+      isIntInRange(data.happiness, 0, 100) &&
+      isIntInRange(data.energy, 0, 100) &&
+      isIntInRange(data.bond, 0, 99999) &&
+      isIntInRange(data.coins, 0, 999999) &&
+      isIntInRange(data.totalFeeds, 0, 999999) &&
+      isIntInRange(data.totalPets, 0, 999999) &&
+      isIntInRange(data.totalPlays, 0, 999999) &&
+      isIntInRange(data.streakDays, 1, 9999) &&
+      isValidAchievements(data.unlockedAchievements) &&
+      data.shoutout is string && data.shoutout.size() <= 60 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'ownerDisplayName', 'catName',
+        'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+        'level', 'xp', 'stage', 'mood', 'happiness', 'bond',
+        'totalInteractions', 'shoutout', 'isPublic', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerUid', 'ownerDisplayName', 'catName',
+        'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+        'level', 'xp', 'stage', 'mood', 'happiness', 'bond',
+        'totalInteractions', 'shoutout', 'isPublic', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.ownerDisplayName is string && data.ownerDisplayName.size() >= 1 && data.ownerDisplayName.size() <= 24 &&
+      data.catName is string && data.catName.size() >= 1 && data.catName.size() <= 16 &&
+      isValidFur(data.furId) &&
+      isValidPattern(data.patternId) &&
+      isValidEye(data.eyeId) &&
+      isValidAccessory(data.accessoryId) &&
+      isValidRoom(data.roomId) &&
+      isIntInRange(data.level, 1, 99) &&
+      isIntInRange(data.xp, 0, 999999) &&
+      isValidStage(data.stage) &&
+      isValidMood(data.mood) &&
+      isIntInRange(data.happiness, 0, 100) &&
+      isIntInRange(data.bond, 0, 99999) &&
+      isIntInRange(data.totalInteractions, 0, 2999997) &&
+      data.shoutout is string && data.shoutout.size() <= 60 &&
+      data.isPublic is bool && data.isPublic == true &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // ---- Collection: /cats/{userId} (Owner-private cloud save) ----
+    match /cats/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidCatSave(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidCatSave(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Save game progress and/or customize appearance
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+            'level', 'xp', 'stage', 'mood', 'hunger', 'happiness', 'energy',
+            'bond', 'coins', 'totalFeeds', 'totalPets', 'totalPlays', 'streakDays',
+            'unlockedAchievements', 'shoutout', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+    }
+
+    // ---- Collection: /leaderboard/{entryId} (Public showcase, no PII) ----
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/cats/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/cats/$(request.auth.uid))
+        && (
+          // Action: Sync showcase entry with owner's latest cat growth
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerDisplayName', 'catName',
+            'furId', 'patternId', 'eyeId', 'accessoryId', 'roomId',
+            'level', 'xp', 'stage', 'mood', 'happiness', 'bond',
+            'totalInteractions', 'shoutout', 'isPublic', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

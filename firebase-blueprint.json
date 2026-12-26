@@ -1,0 +1,281 @@
+{
+  "entities": {
+    "CatSave": {
+      "title": "CatSave",
+      "description": "Private cloud save state for a player's pixel cat, recording appearance, stats, mood, and growth stage.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the cat owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Custom display name of the cat."
+        },
+        "furId": {
+          "type": "string",
+          "enum": ["orange", "tuxedo", "calico", "cream", "black", "blue", "sakura", "matcha"],
+          "description": "Fur color palette identifier."
+        },
+        "patternId": {
+          "type": "string",
+          "enum": ["solid", "tabby", "spotted", "bicolor"],
+          "description": "Coat pattern identifier."
+        },
+        "eyeId": {
+          "type": "string",
+          "enum": ["amber", "emerald", "sky", "berry", "odd"],
+          "description": "Eye color identifier."
+        },
+        "accessoryId": {
+          "type": "string",
+          "enum": ["none", "bell", "bow", "crown", "scarf", "flower", "wizard"],
+          "description": "Equipped accessory identifier."
+        },
+        "roomId": {
+          "type": "string",
+          "enum": ["sunny", "sakura", "starlight"],
+          "description": "Selected cozy room theme."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current growth level (1 to 99)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Accumulated experience points toward next level."
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["kitten", "junior", "adult", "elder"],
+          "description": "Current growth stage."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["ecstatic", "happy", "calm", "hungry", "sleepy", "bored"],
+          "description": "Current emotional mood state."
+        },
+        "hunger": {
+          "type": "integer",
+          "description": "Fullness meter from 0 to 100."
+        },
+        "happiness": {
+          "type": "integer",
+          "description": "Happiness meter from 0 to 100."
+        },
+        "energy": {
+          "type": "integer",
+          "description": "Energy meter from 0 to 100."
+        },
+        "bond": {
+          "type": "integer",
+          "description": "Affection and bond score with the player."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "In-game fish coins used for snacks."
+        },
+        "totalFeeds": {
+          "type": "integer",
+          "description": "Lifetime count of feed interactions."
+        },
+        "totalPets": {
+          "type": "integer",
+          "description": "Lifetime count of pet interactions."
+        },
+        "totalPlays": {
+          "type": "integer",
+          "description": "Lifetime count of play interactions."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Days caring for the cat."
+        },
+        "unlockedAchievements": {
+          "type": "array",
+          "description": "Bounded list of unlocked achievement IDs (max 16)."
+        },
+        "shoutout": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Short personal greeting shown when shared to the leaderboard."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud save was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud save was last updated."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "furId",
+        "patternId",
+        "eyeId",
+        "accessoryId",
+        "roomId",
+        "level",
+        "xp",
+        "stage",
+        "mood",
+        "hunger",
+        "happiness",
+        "energy",
+        "bond",
+        "coins",
+        "totalFeeds",
+        "totalPets",
+        "totalPlays",
+        "streakDays",
+        "unlockedAchievements",
+        "shoutout",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public cat showcase record shared on the community leaderboard (contains no PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "ownerDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public nickname of the caretaker."
+        },
+        "catName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Display name of the cat."
+        },
+        "furId": {
+          "type": "string",
+          "enum": ["orange", "tuxedo", "calico", "cream", "black", "blue", "sakura", "matcha"],
+          "description": "Fur color palette identifier."
+        },
+        "patternId": {
+          "type": "string",
+          "enum": ["solid", "tabby", "spotted", "bicolor"],
+          "description": "Coat pattern identifier."
+        },
+        "eyeId": {
+          "type": "string",
+          "enum": ["amber", "emerald", "sky", "berry", "odd"],
+          "description": "Eye color identifier."
+        },
+        "accessoryId": {
+          "type": "string",
+          "enum": ["none", "bell", "bow", "crown", "scarf", "flower", "wizard"],
+          "description": "Equipped accessory identifier."
+        },
+        "roomId": {
+          "type": "string",
+          "enum": ["sunny", "sakura", "starlight"],
+          "description": "Selected cozy room theme."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current growth level."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Accumulated experience points."
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["kitten", "junior", "adult", "elder"],
+          "description": "Current growth stage."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["ecstatic", "happy", "calm", "hungry", "sleepy", "bored"],
+          "description": "Current mood state."
+        },
+        "happiness": {
+          "type": "integer",
+          "description": "Happiness meter from 0 to 100."
+        },
+        "bond": {
+          "type": "integer",
+          "description": "Affection and bond score."
+        },
+        "totalInteractions": {
+          "type": "integer",
+          "description": "Total feed, pet, and play interactions."
+        },
+        "shoutout": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Short message shared on the leaderboard."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Flag indicating the entry is intentionally shared publicly."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerDisplayName",
+        "catName",
+        "furId",
+        "patternId",
+        "eyeId",
+        "accessoryId",
+        "roomId",
+        "level",
+        "xp",
+        "stage",
+        "mood",
+        "happiness",
+        "bond",
+        "totalInteractions",
+        "shoutout",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/cats/{userId}": {
+      "schema": { "$ref": "#/entities/CatSave" },
+      "description": "Owner-private cloud save document for a player's pixel cat."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Publicly readable showcase entries for sharing cat growth."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "像素喵呜",
+  "description": "可爱的像素风宠物猫咪养成小游戏，支持喂食、抚摸、玩耍互动、温馨背景音乐、云端存档与玩家成长排行榜。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
