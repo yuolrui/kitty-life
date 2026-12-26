@@ -15,6 +15,7 @@ import {
   type CatAppearance,
   type CatState,
 } from '../types/game';
+import { ROOM_BG_URLS } from '../engine/pixelRenderer';
 import { CatPortrait } from './CatPortrait';
 
 interface CustomizePanelProps {
@@ -267,7 +268,7 @@ export function CustomizePanel({ cat, onApply }: CustomizePanelProps) {
 
         <section className="space-y-2.5 pt-2 border-t border-[#E8DEC9]">
           <h3 className="font-pixel text-base text-[#3B281E]">小屋主题</h3>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {ROOM_OPTIONS.map((room) => {
               const active = appearance.roomId === room.id;
               return (
@@ -278,17 +279,26 @@ export function CustomizePanel({ cat, onApply }: CustomizePanelProps) {
                     setAppearance((prev) => ({ ...prev, roomId: room.id }));
                     setSavedNotice(false);
                   }}
-                  className={`flex items-center justify-center gap-2.5 px-3 py-2.5 rounded-md border-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`overflow-hidden rounded-lg border-2 text-left transition-all ${
                     active
-                      ? 'border-[#4A3525] bg-[#FDE8E2] text-[#3B281E] shadow-[2px_2px_0px_#4A3525]'
-                      : 'border-[#D5C6B0] bg-[#FFFDF7] text-[#5E4638] hover:border-[#8E7563]'
+                      ? 'border-[#4A3525] bg-[#FDE8E2] shadow-[3px_3px_0px_#4A3525]'
+                      : 'border-[#D5C6B0] bg-[#FFFDF7] hover:border-[#8E7563]'
                   }`}
                 >
-                  <span
-                    className="w-4 h-4 rounded-sm border-2 border-[#4A3525] shrink-0"
+                  <div
+                    className="w-full aspect-[3/2] overflow-hidden border-b-2 border-[#4A3525]/20"
                     style={{ backgroundColor: room.preview }}
-                  />
-                  <span>{room.label}</span>
+                  >
+                    <img
+                      src={ROOM_BG_URLS[room.id]}
+                      alt={room.label}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover block"
+                    />
+                  </div>
+                  <div className="px-3 py-2 text-xs font-semibold text-[#3B281E] text-center whitespace-nowrap">
+                    {room.label}
+                  </div>
                 </button>
               );
             })}

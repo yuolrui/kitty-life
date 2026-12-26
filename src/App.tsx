@@ -19,6 +19,7 @@ import { soundEngine } from './audio/soundEngine';
 import { CatPortrait } from './components/CatPortrait';
 import { CustomizePanel } from './components/CustomizePanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ItemSprite } from './components/ItemSprite';
 import { JournalPanel } from './components/JournalPanel';
 import { LeaderboardPanel } from './components/LeaderboardPanel';
 import { PixelRoomCanvas, type PixelRoomHandle } from './components/PixelRoomCanvas';
@@ -750,21 +751,20 @@ function CatGameApp() {
                           type="button"
                           disabled={!canAfford}
                           onClick={() => handleFeedItem(item)}
-                          className="pixel-btn p-2.5 rounded-md bg-[#FFFDF7] text-left flex flex-col gap-1 disabled:opacity-50"
+                          className="pixel-btn p-2.5 rounded-md bg-[#FFFDF7] text-center flex flex-col items-center gap-1.5 disabled:opacity-50"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-sm text-[#3B281E] flex items-center gap-1.5">
-                              <span
-                                className="w-3 h-3 rounded-sm border border-[#4A3525] shrink-0"
-                                style={{ backgroundColor: item.color }}
-                              />
-                              {item.name}
-                            </span>
-                            <span className="font-mono tabular-nums text-[11px] font-bold text-[#B27219]">
-                              {item.cost === 0 ? '免费' : `${item.cost}币`}
-                            </span>
+                          <ItemSprite kind={item.id} size={36} />
+                          <div className="w-full space-y-0.5">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <span className="font-semibold text-sm text-[#3B281E] whitespace-nowrap">
+                                {item.name}
+                              </span>
+                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#B27219] whitespace-nowrap">
+                                {item.cost === 0 ? '免费' : `${item.cost}币`}
+                              </span>
+                            </div>
+                            <span className="block text-[11px] text-[#786051] whitespace-nowrap truncate">{item.desc}</span>
                           </div>
-                          <span className="text-[11px] text-[#786051]">{item.desc}</span>
                         </button>
                       );
                     })}
@@ -787,18 +787,17 @@ function CatGameApp() {
                               roomRef.current?.triggerThrowYarn();
                             }
                           }}
-                          className={`pixel-btn p-2.5 rounded-md text-left flex flex-col gap-1 ${
+                          className={`pixel-btn p-2.5 rounded-md text-left flex items-center gap-2.5 ${
                             active ? 'bg-[#E3F0E6]' : 'bg-[#FFFDF7]'
                           }`}
                         >
-                          <div className="flex items-center gap-1.5 font-semibold text-sm text-[#3B281E]">
-                            <span
-                              className="w-3 h-3 rounded-full border border-[#4A3525] shrink-0"
-                              style={{ backgroundColor: toy.color }}
-                            />
-                            {toy.name}
+                          <ItemSprite kind={toy.id} size={34} />
+                          <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                            <span className="font-semibold text-sm text-[#3B281E] truncate">
+                              {toy.name}
+                            </span>
+                            <span className="text-[11px] text-[#786051] truncate">{toy.desc}</span>
                           </div>
-                          <span className="text-[11px] text-[#786051]">{toy.desc}</span>
                         </button>
                       );
                     })}

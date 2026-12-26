@@ -1,10 +1,8 @@
 import React, { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
-  BED_X,
-  BED_Y,
-  BOWL_X,
-  BOWL_Y,
+  ROOM_BG_URLS,
+  ROOM_FLOOR_BOUNDS,
   ROOM_H,
   ROOM_W,
   drawPixelRoom,
@@ -12,7 +10,7 @@ import {
   type Particle,
   type YarnBall,
 } from '../engine/pixelRenderer';
-import type { CatAppearance, GrowthStage, MoodState, ToyId } from '../types/game';
+import type { CatAppearance, GrowthStage, MoodState, RoomId, ToyId } from '../types/game';
 
 export interface PixelRoomHandle {
   triggerFeed: (label?: string) => void;
@@ -30,6 +28,17 @@ interface PixelRoomCanvasProps {
   toyMode: 'none' | ToyId;
   onPetCat: () => void;
   onPlayHit: (toy: ToyId) => void;
+}
+
+const roomBgCache: Partial<Record<RoomId, HTMLImageElement>> = {};
+
+function getRoomBgImage(roomId: RoomId): HTMLImageElement {
+  const existing = roomBgCache[roomId];
+  if (existing) return existing;
+  const img = new Image();
+  img.src = ROOM_BG_URLS[roomId];
+  roomBgCache[roomId] = img;
+  return img;
 }
 
 export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>(
@@ -84,10 +93,10 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
       yarn: YarnBall;
       particles: Particle[];
     }>({
-      catX: 96,
-      catY: 102,
-      targetX: 96,
-      targetY: 102,
+      catX: 244,
+      catY: 268,
+      targetX: 244,
+      targetY: 268,
       catDir: 1,
       catPose: 'idle',
       poseTimer: 2.5,
@@ -99,52 +108,60 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
       petGlow: 0,
       bowlLevel: 0.45,
       zzzTimer: 0,
-      pointerX: 96,
-      pointerY: 90,
+      pointerX: 240,
+      pointerY: 220,
       pointerInCanvas: false,
       pointerDown: false,
       lastPetEmit: 0,
       lastPlayEmit: 0,
-      yarn: { active: false, x: 96, y: 80, vx: 0, vy: 0, angle: 0 },
+      yarn: { active: false, x: 240, y: 200, vx: 0, vy: 0, angle: 0 },
       particles: [],
     });
+
+    // Preload all 3 room backdrops smoothly on mount
+    useEffect(() => {
+      (['sunny', 'sakura', 'starlight'] as RoomId[]).forEach((id) => {
+        getRoomBgImage(id);
+      });
+    }, []);
 
     const spawn = (p: Particle) => {
       const list = simRef.current.particles;
       list.push(p);
-      if (list.length > 90) {
-        list.splice(0, list.length - 90);
+      if (list.length > 95) {
+        list.splice(0, list.length - 95);
       }
     };
 
     useImperativeHandle(ref, () => ({
-      triggerFeed(label = '美味!') {
+      triggerFeed(label = '好美味!') {
         const s = simRef.current;
+        const b = ROOM_FLOOR_BOUNDS[propsRef.current.appearance.roomId];
         s.bowlLevel = 1;
-        s.targetX = BOWL_X + 18;
-        s.targetY = BOWL_Y + 4;
-        s.eatTimer = 2.6;
+        s.targetX = b.bowlX + 42;
+        s.targetY = b.bowlY + 6;
+        s.eatTimer = 2.8;
         s.happyTimer = 0;
         s.catDir = -1;
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 9; i++) {
           spawn({
-            x: BOWL_X + 6 + (Math.random() - 0.5) * 8,
-            y: BOWL_Y - 2,
-            vx: (Math.random() - 0.5) * 24,
-            vy: -18 - Math.random() * 18,
+            x: b.bowlX + 6 + (Math.random() - 0.5) * 18,
+            y: b.bowlY - 4,
+            vx: (Math.random() - 0.5) * 60,
+            vy: -45 - Math.random() * 42,
             life: 0,
-            maxLife: 0.7 + Math.random() * 0.4,
+            maxLife: 0.75 + Math.random() * 0.4,
             kind: 'crumb',
             color: i % 2 === 0 ? '#E6B450' : '#D97A57',
           });
         }
         spawn({
-          x: BOWL_X + 12,
-          y: BOWL_Y - 12,
+          x: b.bowlX + 14,
+          y: b.bowlY - 26,
           vx: 0,
-          vy: -14,
+          vy: -28,
           life: 0,
-          maxLife: 1.2,
+          maxLife: 1.3,
           kind: 'text',
           color: '#FFF4C4',
           text: label,
@@ -154,27 +171,27 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
         const s = simRef.current;
         s.happyTimer = 1.6;
         s.catSquish = 1;
-        s.catHopVy = Math.max(s.catHopVy, 36);
+        s.catHopVy = Math.max(s.catHopVy, 95);
         s.petGlow = 1;
         for (let i = 0; i < 4; i++) {
           spawn({
-            x: s.catX + (Math.random() - 0.5) * 18,
-            y: s.catY - 24 - Math.random() * 6,
-            vx: (Math.random() - 0.5) * 14,
-            vy: -22 - Math.random() * 14,
+            x: s.catX + (Math.random() - 0.5) * 44,
+            y: s.catY - 56 - Math.random() * 14,
+            vx: (Math.random() - 0.5) * 32,
+            vy: -48 - Math.random() * 34,
             life: 0,
             maxLife: 1.0 + Math.random() * 0.4,
             kind: i === 0 ? 'note' : 'heart',
-            color: i % 2 === 0 ? '#E06D53' : '#F29CB0',
+            color: i % 2 === 0 ? '#E06D53' : '#F48FA5',
           });
         }
         spawn({
           x: s.catX,
-          y: s.catY - 32,
+          y: s.catY - 76,
           vx: 0,
-          vy: -15,
+          vy: -30,
           life: 0,
-          maxLife: 1.1,
+          maxLife: 1.15,
           kind: 'text',
           color: '#FFF4F6',
           text: label,
@@ -183,25 +200,25 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
       triggerCelebrate(label = '升级啦!') {
         const s = simRef.current;
         s.happyTimer = 2.8;
-        s.catHopVy = 62;
+        s.catHopVy = 155;
         const colors = ['#F2C14E', '#E06D53', '#6DA37B', '#6E95B8', '#F29CB0'];
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 28; i++) {
           spawn({
-            x: s.catX + (Math.random() - 0.5) * 20,
-            y: s.catY - 18,
-            vx: (Math.random() - 0.5) * 65,
-            vy: -35 - Math.random() * 45,
+            x: s.catX + (Math.random() - 0.5) * 48,
+            y: s.catY - 46,
+            vx: (Math.random() - 0.5) * 165,
+            vy: -90 - Math.random() * 110,
             life: 0,
-            maxLife: 1.4 + Math.random() * 0.6,
+            maxLife: 1.4 + Math.random() * 0.65,
             kind: i % 3 === 0 ? 'sparkle' : 'confetti',
             color: colors[i % colors.length],
           });
         }
         spawn({
           x: s.catX,
-          y: s.catY - 38,
+          y: s.catY - 92,
           vx: 0,
-          vy: -12,
+          vy: -24,
           life: 0,
           maxLife: 1.8,
           kind: 'text',
@@ -213,10 +230,10 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
         const s = simRef.current;
         s.yarn = {
           active: true,
-          x: Math.max(24, Math.min(ROOM_W - 24, s.catX + (s.catX > 96 ? -48 : 48))),
-          y: 66,
-          vx: (s.catX > 96 ? -1 : 1) * (42 + Math.random() * 18),
-          vy: -42,
+          x: Math.max(70, Math.min(ROOM_W - 70, s.catX + (s.catX > 240 ? -120 : 120))),
+          y: 170,
+          vx: (s.catX > 240 ? -1 : 1) * (110 + Math.random() * 45),
+          vy: -95,
           angle: 0,
         };
         soundEngine.playBounce();
@@ -240,56 +257,56 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
 
         const p = propsRef.current;
         const s = simRef.current;
+        const bounds = ROOM_FLOOR_BOUNDS[p.appearance.roomId];
 
-        // Smooth decay of transient visual feedback
         s.catSquish = Math.max(0, s.catSquish - dt * 4.2);
-        s.petGlow = Math.max(0, s.petGlow - dt * 1.8);
+        s.petGlow = Math.max(0, s.petGlow - dt * 1.6);
         if (s.catHopY > 0 || s.catHopVy !== 0) {
           s.catHopY += s.catHopVy * dt;
-          s.catHopVy -= 220 * dt;
+          s.catHopVy -= 560 * dt;
           if (s.catHopY <= 0) {
             s.catHopY = 0;
             s.catHopVy = 0;
           }
         }
 
-        // Yarn ball physics
+        // Yarn ball physics scaled to 480x320 room
         if (p.toyMode === 'yarn' && s.yarn.active) {
-          s.yarn.vy += 155 * dt;
+          s.yarn.vy += 380 * dt;
           s.yarn.x += s.yarn.vx * dt;
           s.yarn.y += s.yarn.vy * dt;
-          s.yarn.angle += s.yarn.vx * dt * 0.14;
+          s.yarn.angle += s.yarn.vx * dt * 0.045;
           s.yarn.vx *= 1 - dt * 0.35;
 
-          const floorLimit = 108;
+          const floorLimit = 286;
           if (s.yarn.y > floorLimit) {
             s.yarn.y = floorLimit;
-            if (Math.abs(s.yarn.vy) > 16) {
+            if (Math.abs(s.yarn.vy) > 40) {
               s.yarn.vy = -s.yarn.vy * 0.62;
               soundEngine.playBounce();
             } else {
               s.yarn.vy = 0;
             }
           }
-          if (s.yarn.x < 16) {
-            s.yarn.x = 16;
+          if (s.yarn.x < bounds.minX - 24) {
+            s.yarn.x = bounds.minX - 24;
             s.yarn.vx = Math.abs(s.yarn.vx) * 0.8;
             soundEngine.playBounce();
           }
-          if (s.yarn.x > ROOM_W - 16) {
-            s.yarn.x = ROOM_W - 16;
+          if (s.yarn.x > bounds.maxX + 24) {
+            s.yarn.x = bounds.maxX + 24;
             s.yarn.vx = -Math.abs(s.yarn.vx) * 0.8;
             soundEngine.playBounce();
           }
         }
 
-        // Determine cat behavior & pose
+        // Cat behavior state machine
         if (p.isNapping) {
-          const dx = BED_X - s.catX;
-          const dy = BED_Y + 4 - s.catY;
+          const dx = bounds.bedX - s.catX;
+          const dy = bounds.bedY - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 3) {
-            const speed = 28;
+          if (dist > 6) {
+            const speed = 72;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
@@ -300,24 +317,24 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             if (s.zzzTimer <= 0) {
               s.zzzTimer = 1.25;
               spawn({
-                x: s.catX + 8,
-                y: s.catY - 18,
-                vx: 6,
-                vy: -11,
+                x: s.catX + 20,
+                y: s.catY - 38,
+                vx: 14,
+                vy: -24,
                 life: 0,
-                maxLife: 1.6,
+                maxLife: 1.65,
                 kind: 'zzz',
-                color: '#DCE2F2',
+                color: '#EFEFF9',
               });
             }
           }
         } else if (s.eatTimer > 0) {
           s.eatTimer -= dt;
-          const dx = BOWL_X + 18 - s.catX;
-          const dy = BOWL_Y + 3 - s.catY;
+          const dx = bounds.bowlX + 44 - s.catX;
+          const dy = bounds.bowlY + 6 - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 4) {
-            const speed = 44;
+          if (dist > 8) {
+            const speed = 112;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
@@ -325,14 +342,16 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           } else {
             s.catDir = -1;
             s.catPose = 'eat';
-            s.bowlLevel = Math.max(0.18, s.bowlLevel - dt * 0.25);
+            s.bowlLevel = Math.max(0.2, s.bowlLevel - dt * 0.24);
           }
         } else if (p.toyMode === 'wand' && s.pointerInCanvas) {
-          const dx = Math.max(20, Math.min(ROOM_W - 20, s.pointerX)) - s.catX;
-          const dy = Math.max(88, Math.min(112, s.pointerY + 8)) - s.catY;
+          const tx = Math.max(bounds.minX, Math.min(bounds.maxX, s.pointerX));
+          const ty = Math.max(bounds.minY, Math.min(bounds.maxY, s.pointerY + 24));
+          const dx = tx - s.catX;
+          const dy = ty - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 10) {
-            const speed = 58;
+          if (dist > 22) {
+            const speed = 148;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
@@ -341,13 +360,13 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             s.catPose = 'happy';
             if (elapsed - s.lastPlayEmit > 0.72) {
               s.lastPlayEmit = elapsed;
-              s.catHopVy = 46;
+              s.catHopVy = 118;
               soundEngine.playToy();
               spawn({
                 x: s.catX,
-                y: s.catY - 22,
-                vx: (Math.random() - 0.5) * 18,
-                vy: -24,
+                y: s.catY - 56,
+                vx: (Math.random() - 0.5) * 44,
+                vy: -56,
                 life: 0,
                 maxLife: 0.9,
                 kind: 'sparkle',
@@ -357,11 +376,13 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             }
           }
         } else if (p.toyMode === 'laser' && s.pointerInCanvas) {
-          const dx = Math.max(18, Math.min(ROOM_W - 18, s.pointerX)) - s.catX;
-          const dy = Math.max(88, Math.min(112, s.pointerY)) - s.catY;
+          const tx = Math.max(bounds.minX, Math.min(bounds.maxX, s.pointerX));
+          const ty = Math.max(bounds.minY, Math.min(bounds.maxY, s.pointerY));
+          const dx = tx - s.catX;
+          const dy = ty - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 8) {
-            const speed = 78;
+          if (dist > 18) {
+            const speed = 192;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
@@ -370,15 +391,15 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             s.catPose = 'chase';
             if (elapsed - s.lastPlayEmit > 0.85) {
               s.lastPlayEmit = elapsed;
-              s.catHopVy = 32;
+              s.catHopVy = 82;
               soundEngine.playToy();
               spawn({
                 x: s.catX,
-                y: s.catY - 20,
-                vx: (Math.random() - 0.5) * 14,
-                vy: -22,
+                y: s.catY - 52,
+                vx: (Math.random() - 0.5) * 34,
+                vy: -52,
                 life: 0,
-                maxLife: 0.8,
+                maxLife: 0.85,
                 kind: 'sparkle',
                 color: '#FF7B70',
               });
@@ -386,28 +407,28 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             }
           }
         } else if (p.toyMode === 'yarn' && s.yarn.active) {
+          const ty = Math.max(bounds.minY, Math.min(bounds.maxY, s.yarn.y));
           const dx = s.yarn.x - s.catX;
-          const dy = Math.max(88, Math.min(112, s.yarn.y)) - s.catY;
+          const dy = ty - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 10) {
-            const speed = 56;
+          if (dist > 24) {
+            const speed = 142;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
             s.catPose = 'chase';
           } else {
-            // Bat the yarn ball across the room!
-            s.yarn.vx = (s.catX > 96 ? -1 : 1) * (46 + Math.random() * 24);
-            s.yarn.vy = -34 - Math.random() * 18;
-            s.catHopVy = 28;
+            s.yarn.vx = (s.catX > 240 ? -1 : 1) * (120 + Math.random() * 60);
+            s.yarn.vy = -85 - Math.random() * 45;
+            s.catHopVy = 72;
             soundEngine.playBounce();
             if (elapsed - s.lastPlayEmit > 0.6) {
               s.lastPlayEmit = elapsed;
               spawn({
                 x: s.yarn.x,
-                y: s.yarn.y - 6,
+                y: s.yarn.y - 16,
                 vx: 0,
-                vy: -20,
+                vy: -48,
                 life: 0,
                 maxLife: 0.85,
                 kind: 'sparkle',
@@ -420,13 +441,13 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           s.happyTimer -= dt;
           s.catPose = 'happy';
         } else {
-          // Gentle autonomous cozy wandering around the rug
+          // Gentle cozy wandering across the woven rug
           s.poseTimer -= dt;
           if (s.poseTimer <= 0) {
             if (Math.random() < 0.55) {
-              s.targetX = 52 + Math.random() * 86;
-              s.targetY = 95 + Math.random() * 15;
-              s.poseTimer = 3.2 + Math.random() * 2.5;
+              s.targetX = bounds.minX + 44 + Math.random() * (bounds.maxX - bounds.minX - 88);
+              s.targetY = bounds.minY + 12 + Math.random() * (bounds.maxY - bounds.minY - 18);
+              s.poseTimer = 3.2 + Math.random() * 2.4;
             } else {
               s.targetX = s.catX;
               s.targetY = s.catY;
@@ -436,8 +457,8 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           const dx = s.targetX - s.catX;
           const dy = s.targetY - s.catY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 2) {
-            const speed = 18;
+          if (dist > 4) {
+            const speed = 46;
             s.catX += (dx / dist) * speed * dt;
             s.catY += (dy / dist) * speed * dt;
             s.catDir = dx >= 0 ? 1 : -1;
@@ -447,25 +468,22 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           }
         }
 
-        // Clamp cat cleanly inside floor bounds
-        s.catX = Math.max(24, Math.min(ROOM_W - 24, s.catX));
-        s.catY = Math.max(90, Math.min(113, s.catY));
+        s.catX = Math.max(bounds.minX, Math.min(bounds.maxX, s.catX));
+        s.catY = Math.max(bounds.minY, Math.min(bounds.maxY, s.catY));
 
-        // Update particles
         for (let i = s.particles.length - 1; i >= 0; i--) {
           const pt = s.particles[i];
           pt.life += dt;
           pt.x += pt.vx * dt;
           pt.y += pt.vy * dt;
           if (pt.kind === 'crumb' || pt.kind === 'confetti') {
-            pt.vy += 90 * dt;
+            pt.vy += 210 * dt;
           }
           if (pt.life >= pt.maxLife) {
             s.particles.splice(i, 1);
           }
         }
 
-        // Render pixel frame
         drawPixelRoom(ctx, {
           time: elapsed,
           appearance: p.appearance,
@@ -486,6 +504,7 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           pointerInCanvas: s.pointerInCanvas,
           yarn: s.yarn,
           particles: s.particles,
+          bgImage: getRoomBgImage(p.appearance.roomId),
         });
 
         rafId = requestAnimationFrame(step);
@@ -505,7 +524,7 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
 
     const isOverCat = (x: number, y: number) => {
       const s = simRef.current;
-      return Math.abs(x - s.catX) <= 18 && y >= s.catY - 30 && y <= s.catY + 8;
+      return Math.abs(x - s.catX) <= 44 && y >= s.catY - 76 && y <= s.catY + 18;
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -517,7 +536,6 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
 
       if (propsRef.current.toyMode === 'none' && isOverCat(pt.x, pt.y)) {
         s.petGlow = Math.max(s.petGlow, propsRef.current.petMode ? 0.9 : 0.45);
-        // Dragging or stroking directly on cat pets it!
         if ((s.pointerDown || propsRef.current.petMode) && !propsRef.current.isNapping) {
           const now = performance.now();
           if (now - s.lastPetEmit > 420) {
@@ -539,10 +557,10 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
       if (propsRef.current.toyMode === 'yarn') {
         s.yarn = {
           active: true,
-          x: Math.max(18, Math.min(ROOM_W - 18, pt.x)),
-          y: Math.max(24, Math.min(104, pt.y)),
-          vx: (pt.x < s.catX ? 1 : -1) * (35 + Math.random() * 25),
-          vy: -38,
+          x: Math.max(46, Math.min(ROOM_W - 46, pt.x)),
+          y: Math.max(60, Math.min(265, pt.y)),
+          vx: (pt.x < s.catX ? 1 : -1) * (95 + Math.random() * 65),
+          vy: -95,
           angle: 0,
         };
         soundEngine.playBounce();
@@ -577,7 +595,7 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
             : 'cursor-default';
 
     return (
-      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-md border-2 border-[#4A3525] bg-[#3B281E]">
+      <div className="relative w-full aspect-[3/2] overflow-hidden rounded-lg border-2 border-[#4A3525] bg-[#3B281E]">
         <canvas
           ref={canvasRef}
           width={ROOM_W}
@@ -586,10 +604,9 @@ export const PixelRoomCanvas = forwardRef<PixelRoomHandle, PixelRoomCanvasProps>
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerLeave}
-          className={`w-full h-full block pixelated touch-none ${cursorClass}`}
+          className={`w-full h-full block touch-none ${cursorClass}`}
         />
-        {/* Crisp non-obstructive hint anchored inside bottom-right corner */}
-        <div className="pointer-events-none absolute bottom-2 right-2 bg-[#3B281E]/75 text-[#FFFDF7] text-[11px] px-2.5 py-1 rounded-sm font-medium tracking-wide">
+        <div className="pointer-events-none absolute bottom-2.5 right-2.5 bg-[#3B281E]/78 text-[#FFFDF7] text-[11px] px-2.5 py-1 rounded font-medium tracking-wide">
           {isNapping
             ? '点击「醒来」叫醒猫咪'
             : toyMode === 'wand'
