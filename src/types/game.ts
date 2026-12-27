@@ -51,6 +51,28 @@ export type Rarity = 'common' | 'rare' | 'legendary';
 
 export type FoodId = 'fish' | 'can' | 'milk' | 'cake';
 
+export type RareSnackId = 'salmon' | 'pudding' | 'feast';
+
+export interface RareSnackItem {
+  id: RareSnackId;
+  name: string;
+  rarity: Rarity;
+  hunger: number;
+  happiness: number;
+  energy: number;
+  xp: number;
+  bond: number;
+  desc: string;
+}
+
+export interface DailyRewardDef {
+  day: number; // 1..7
+  coins: number;
+  snackId?: RareSnackId;
+  snackCount?: number;
+  highlight?: boolean;
+}
+
 export interface CatAppearance {
   furId: FurId;
   patternId: PatternId;
@@ -220,6 +242,52 @@ export const FOOD_ITEMS: FoodItem[] = [
   { id: 'milk', name: '温牛奶', cost: 5, hunger: 16, happiness: 14, energy: 16, xp: 18, bond: 6, desc: '舒缓补能 · 精力+16', color: '#E7DEC8' },
   { id: 'can', name: '喵罐头', cost: 10, hunger: 36, happiness: 18, energy: 8, xp: 28, bond: 10, desc: '鲜美大餐 · 饱食+36', color: '#DE7C5A' },
   { id: 'cake', name: '草莓蛋糕', cost: 18, hunger: 28, happiness: 34, energy: 12, xp: 40, bond: 16, desc: '快乐加倍 · 心情+34', color: '#E38FA3' },
+];
+
+export const RARE_SNACKS: RareSnackItem[] = [
+  {
+    id: 'salmon',
+    name: '三文鱼冻干',
+    rarity: 'rare',
+    hunger: 30,
+    happiness: 26,
+    energy: 14,
+    xp: 34,
+    bond: 12,
+    desc: '签到限定 · 经验+34',
+  },
+  {
+    id: 'pudding',
+    name: '猫爪舒芙蕾',
+    rarity: 'rare',
+    hunger: 24,
+    happiness: 40,
+    energy: 20,
+    xp: 46,
+    bond: 18,
+    desc: '签到限定 · 心情+40',
+  },
+  {
+    id: 'feast',
+    name: '海鲜金箔宴',
+    rarity: 'legendary',
+    hunger: 50,
+    happiness: 50,
+    energy: 30,
+    xp: 80,
+    bond: 30,
+    desc: '七日大奖 · 经验+80',
+  },
+];
+
+export const DAILY_REWARDS: DailyRewardDef[] = [
+  { day: 1, coins: 10 },
+  { day: 2, coins: 15 },
+  { day: 3, coins: 20, snackId: 'salmon', snackCount: 1, highlight: true },
+  { day: 4, coins: 25 },
+  { day: 5, coins: 30, snackId: 'pudding', snackCount: 1, highlight: true },
+  { day: 6, coins: 40 },
+  { day: 7, coins: 60, snackId: 'feast', snackCount: 1, highlight: true },
 ];
 
 export const TOY_ITEMS: ToyItem[] = [
@@ -484,6 +552,16 @@ export function clampInt(val: number, min: number, max: number): number {
 export function getTodayKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+export function isYesterdayKey(prevKey: string, todayKey: string): boolean {
+  const [py, pm, pd] = prevKey.split('-').map(Number);
+  const [ty, tm, td] = todayKey.split('-').map(Number);
+  if (!py || !pm || !pd || !ty || !tm || !td) return false;
+  const prevDate = new Date(py, pm - 1, pd);
+  const todayDate = new Date(ty, tm - 1, td);
+  const diffDays = Math.round((todayDate.getTime() - prevDate.getTime()) / 86400000);
+  return diffDays === 1;
 }
 
 export function createInitialCatState(): CatState {

@@ -1,18 +1,24 @@
 import { useState } from 'react';
-import { Award, Cloud, RotateCcw, Save } from 'lucide-react';
+import { Award, CalendarCheck, Check, Cloud, Fish, RotateCcw, Save } from 'lucide-react';
 import {
   ACHIEVEMENTS,
+  DAILY_REWARDS,
   MOOD_META,
+  RARE_SNACKS,
   STAGE_META,
   type CatState,
   type GrowthStage,
 } from '../types/game';
+import { ItemSprite } from './ItemSprite';
 
 interface JournalPanelProps {
   cat: CatState;
   isSignedIn: boolean;
   cloudSaving: boolean;
   lastCloudSyncLabel: string | null;
+  checkInClaimedToday: boolean;
+  checkInStreak: number;
+  onClaimDaily: () => void;
   onSaveNow: () => void;
   onResetGame: () => void;
   onOpenCollection: () => void;
@@ -25,6 +31,9 @@ export function JournalPanel({
   isSignedIn,
   cloudSaving,
   lastCloudSyncLabel,
+  checkInClaimedToday,
+  checkInStreak,
+  onClaimDaily,
   onSaveNow,
   onResetGame,
   onOpenCollection,
@@ -32,6 +41,10 @@ export function JournalPanel({
   const [confirmReset, setConfirmReset] = useState(false);
   const currentStageIdx = STAGE_ORDER.indexOf(cat.stage);
   const unlockedSet = new Set(cat.unlockedAchievements);
+
+  const cycleDay = checkInClaimedToday
+    ? ((Math.max(1, checkInStreak) - 1) % 7) + 1
+    : (Math.max(0, checkInStreak) % 7) + 1;
 
   const savedTime = new Date(cat.lastSavedAt).toLocaleString('zh-CN', {
     month: '2-digit',
@@ -42,6 +55,93 @@ export function JournalPanel({
 
   return (
     <div className="space-y-6">
+      {/* 7-Day Daily Check-In Reward Calendar */}
+      <div className="pixel-panel p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="font-pixel text-xl text-[#3B281E] flex items-center gap-2">
+              <CalendarCheck className="w-5 h-5 text-[#E06D53]" />
+              每日签到奖励
+            </h2>
+            <p className="text-xs text-[#786051]">
+              {checkInClaimedToday
+                ? `今日已签到 · 已连续登录 ${checkInStreak} 天，明天继续来领好礼`
+                : `连续登录可领取额外小鱼币与稀有猫咪零食（当前连续 ${checkInStreak} 天）`}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={checkInClaimedToday}
+            onClick={onClaimDaily}
+            className={`pixel-btn px-5 py-2.5 rounded-md text-sm font-semibold whitespace-nowrap shrink-0 ${
+              checkInClaimedToday
+                ? 'bg-[#E3F0E6] text-[#2F593B]'
+                : 'bg-[#E06D53] text-white'
+            }`}
+          >
+            {checkInClaimedToday ? '今日已领取' : `领取第 ${cycleDay} 天奖励`}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {DAILY_REWARDS.map((reward) => {
+            const snack = reward.snackId
+              ? RARE_SNACKS.find((s) => s.id === reward.snackId)
+              : null;
+            const claimed = checkInClaimedToday
+              ? reward.day <= cycleDay
+              : reward.day < cycleDay;
+            const isToday = !checkInClaimedToday && reward.day === cycleDay;
+
+            return (
+              <div
+                key={reward.day}
+                className={`p-3 rounded-lg border-2 flex flex-col items-center text-center gap-2 relative ${
+                  isToday
+                    ? 'border-[#4A3525] bg-[#FFF4E0] shadow-[2px_2px_0px_#4A3525]'
+                    : claimed
+                      ? 'border-[#9C8470] bg-[#E8F1EA]'
+                      : reward.highlight
+                        ? 'border-[#D9A760] bg-[#FFF9ED]'
+                        : 'border-[#DFD2BD] bg-[#F9F4E8]'
+                }`}
+              >
+                <div className="text-[11px] font-mono tabular-nums font-bold text-[#786051]">
+                  第 {reward.day} 天
+                </div>
+
+                <div className="h-10 flex items-center justify-center">
+                  {snack ? (
+                    <ItemSprite kind={snack.id} size={36} />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[#E6EFF6] border-2 border-[#4A3525] flex items-center justify-center">
+                      <Fish className="w-5 h-5 text-[#4A7EB0]" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-0.5 text-[11px]">
+                  <div className="font-mono tabular-nums font-bold text-[#B27219]">
+                    +{reward.coins} 小鱼币
+                  </div>
+                  {snack && (
+                    <div className="text-[#B9503A] font-semibold truncate">
+                      {snack.name} ×{reward.snackCount ?? 1}
+                    </div>
+                  )}
+                </div>
+
+                {claimed && (
+                  <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#5C8F6A] text-white flex items-center justify-center">
+                    <Check className="w-2.5 h-2.5" />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Save status & lifetime stats */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 pixel-panel p-6 space-y-5">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  CalendarCheck,
   Fish,
   Hand,
   LogIn,
@@ -34,8 +35,10 @@ import {
 import {
   ACHIEVEMENTS,
   BREED_CODEX,
+  DAILY_REWARDS,
   FOOD_ITEMS,
   MOOD_META,
+  RARE_SNACKS,
   RARE_TOY_CODEX,
   STAGE_META,
   TOY_ITEMS,
@@ -44,6 +47,7 @@ import {
   computeStage,
   createInitialCatState,
   getTodayKey,
+  isYesterdayKey,
   xpForLevel,
   type ActionMode,
   type ActiveTab,
@@ -54,12 +58,48 @@ import {
   type FoodItem,
   type FurId,
   type GrowthStage,
+  type RareSnackId,
+  type RareSnackItem,
   type RareToyCodexItem,
   type ToyId,
 } from './types/game';
 
 const STORAGE_KEY = 'pixel_meow_save_v1';
 const COLLECTION_STORAGE_KEY = 'pixel_meow_collection_v1';
+const CHECKIN_STORAGE_KEY = 'pixel_meow_checkin_v1';
+
+interface CheckInSave {
+  lastClaimDate: string | null;
+  consecutiveDays: number;
+  snackInventory: Record<RareSnackId, number>;
+}
+
+function loadCheckInSave(): CheckInSave {
+  const emptyInv: Record<RareSnackId, number> = { salmon: 0, pudding: 0, feast: 0 };
+  try {
+    const raw = localStorage.getItem(CHECKIN_STORAGE_KEY);
+    if (!raw) {
+      return { lastClaimDate: null, consecutiveDays: 0, snackInventory: emptyInv };
+    }
+    const parsed = JSON.parse(raw) as Partial<CheckInSave>;
+    const today = getTodayKey();
+    const last = typeof parsed.lastClaimDate === 'string' ? parsed.lastClaimDate : null;
+    const rawStreak = typeof parsed.consecutiveDays === 'number' ? Math.max(0, parsed.consecutiveDays) : 0;
+    // Preserve streak only if claimed today or yesterday; otherwise reset cleanly to 0
+    const validStreak = last === today || (last && isYesterdayKey(last, today)) ? rawStreak : 0;
+    return {
+      lastClaimDate: last,
+      consecutiveDays: validStreak,
+      snackInventory: {
+        salmon: Math.max(0, Math.floor(parsed.snackInventory?.salmon ?? 0)),
+        pudding: Math.max(0, Math.floor(parsed.snackInventory?.pudding ?? 0)),
+        feast: Math.max(0, Math.floor(parsed.snackInventory?.feast ?? 0)),
+      },
+    };
+  } catch {
+    return { lastClaimDate: null, consecutiveDays: 0, snackInventory: emptyInv };
+  }
+}
 
 interface CollectionSave {
   redeemedBreeds: FurId[];
@@ -173,6 +213,7 @@ function applyXpAndLevel(
 function CatGameApp() {
   const [cat, setCat] = useState<CatState>(() => loadLocalCat());
   const [collectionSave, setCollectionSave] = useState<CollectionSave>(() => loadCollectionSave());
+  const [checkInSave, setCheckInSave] = useState<CheckInSave>(() => loadCheckInSave());
   const [activeTab, setActiveTab] = useState<ActiveTab>('room');
   const [actionMode, setActionMode] = useState<ActionMode>('idle');
   const [selectedToy, setSelectedToy] = useState<ToyId>('wand');
@@ -230,6 +271,15 @@ function CatGameApp() {
       // Ignore storage quota errors
     }
   }, [collectionSave]);
+
+  // Persist daily check-in streak and rare snack inventory locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHECKIN_STORAGE_KEY, JSON.stringify(checkInSave));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [checkInSave]);
 
   const unlockedBreeds = useMemo(() => {
     const set = new Set<FurId>(collectionSave.redeemedBreeds);
@@ -641,14 +691,107 @@ function CatGameApp() {
     showToast(`「${toy.name}」好有趣！经验 +${reward.xp}`);
   };
 
+  const checkInClaimedToday = checkInSave.lastClaimDate === getTodayKey();
+  const nextCheckInDay = checkInClaimedToday
+    ? ((Math.max(1, checkInSave.consecutiveDays) - 1) % 7) + 1
+    : (Math.max(0, checkInSave.consecutiveDays) % 7) + 1;
+
+  const handleClaimDaily = () => {
+    const today = getTodayKey();
+    if (checkInSave.lastClaimDate === today) return;
+
+    const continued =
+      checkInSave.lastClaimDate !== null &&
+      isYesterdayKey(checkInSave.lastClaimDate, today);
+    const nextStreak = continued ? checkInSave.consecutiveDays + 1 : 1;
+    const rewardDay = ((nextStreak - 1) % 7) + 1;
+    const reward = DAILY_REWARDS.find((r) => r.day === rewardDay) ?? DAILY_REWARDS[0];
+    const snackMeta = reward.snackId
+      ? RARE_SNACKS.find((s) => s.id === reward.snackId)
+      : null;
+
+    setCheckInSave((prev) => ({
+      lastClaimDate: today,
+      consecutiveDays: nextStreak,
+      snackInventory: reward.snackId
+        ? {
+            ...prev.snackInventory,
+            [reward.snackId]:
+              (prev.snackInventory[reward.snackId] ?? 0) + (reward.snackCount ?? 1),
+          }
+        : prev.snackInventory,
+    }));
+
+    setCat((prev) => ({
+      ...prev,
+      coins: clampInt(prev.coins + reward.coins, 0, 999999),
+      streakDays: Math.max(prev.streakDays, nextStreak),
+      lastSavedAt: Date.now(),
+      recentLogs: appendLog(
+        prev,
+        snackMeta
+          ? `每日签到第${rewardDay}天 · +${reward.coins}币 与 ${snackMeta.name}`
+          : `每日签到第${rewardDay}天 · +${reward.coins}小鱼币`
+      ),
+    }));
+
+    soundEngine.playLevelUp();
+    roomRef.current?.triggerCelebrate(`签到+${reward.coins}币`);
+    showToast(
+      snackMeta
+        ? `签到成功！获得 +${reward.coins} 小鱼币 和「${snackMeta.name}」`
+        : `签到成功！获得 +${reward.coins} 小鱼币`
+    );
+  };
+
+  const handleFeedRareSnack = (snack: RareSnackItem) => {
+    const owned = checkInSave.snackInventory[snack.id] ?? 0;
+    if (owned <= 0) return;
+
+    setCheckInSave((prev) => ({
+      ...prev,
+      snackInventory: {
+        ...prev.snackInventory,
+        [snack.id]: Math.max(0, (prev.snackInventory[snack.id] ?? 0) - 1),
+      },
+    }));
+
+    if (actionMode === 'nap') {
+      setActionMode('feed');
+    }
+    soundEngine.playEat();
+    roomRef.current?.triggerFeed(`${snack.name}!`);
+
+    commitInteraction((prev) => ({
+      next: {
+        ...prev,
+        hunger: prev.hunger + snack.hunger,
+        happiness: prev.happiness + snack.happiness,
+        energy: prev.energy + snack.energy,
+        bond: clampInt(prev.bond + snack.bond, 0, 99999),
+        totalFeeds: prev.totalFeeds + 1,
+      },
+      xpGain: snack.xp,
+      coinsGain: 0,
+      logText: `品尝稀有零食「${snack.name}」 · 经验 +${snack.xp}`,
+    }));
+    showToast(`哇！「${snack.name}」太香啦 · 心情 +${snack.happiness}`);
+  };
+
   const handleResetGame = () => {
     soundEngine.playClick();
     const fresh = createInitialCatState();
     setCat(fresh);
     setCollectionSave({ redeemedBreeds: [], redeemedToys: [] });
+    setCheckInSave({
+      lastClaimDate: null,
+      consecutiveDays: 0,
+      snackInventory: { salmon: 0, pudding: 0, feast: 0 },
+    });
     setActionMode('idle');
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     localStorage.removeItem(COLLECTION_STORAGE_KEY);
+    localStorage.removeItem(CHECKIN_STORAGE_KEY);
     showToast('已重置小屋，重新迎接小奶猫吧');
   };
 
@@ -903,32 +1046,68 @@ function CatGameApp() {
 
                 {/* Contextual Inline Tray: Food Selection */}
                 {actionMode === 'feed' && (
-                  <div className="pt-3 border-t-2 border-[#EDE4D3] grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {FOOD_ITEMS.map((item) => {
-                      const canAfford = cat.coins >= item.cost;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={!canAfford}
-                          onClick={() => handleFeedItem(item)}
-                          className="pixel-btn p-2.5 rounded-md bg-[#FFFDF7] text-center flex flex-col items-center gap-1.5 disabled:opacity-50"
-                        >
-                          <ItemSprite kind={item.id} size={36} />
-                          <div className="w-full space-y-0.5">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <span className="font-semibold text-sm text-[#3B281E] whitespace-nowrap">
-                                {item.name}
-                              </span>
-                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#B27219] whitespace-nowrap">
-                                {item.cost === 0 ? '免费' : `${item.cost}币`}
-                              </span>
+                  <div className="pt-3 border-t-2 border-[#EDE4D3] space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {FOOD_ITEMS.map((item) => {
+                        const canAfford = cat.coins >= item.cost;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            disabled={!canAfford}
+                            onClick={() => handleFeedItem(item)}
+                            className="pixel-btn p-2.5 rounded-md bg-[#FFFDF7] text-center flex flex-col items-center gap-1.5 disabled:opacity-50"
+                          >
+                            <ItemSprite kind={item.id} size={36} />
+                            <div className="w-full space-y-0.5">
+                              <div className="flex items-center justify-center gap-1.5">
+                                <span className="font-semibold text-sm text-[#3B281E] whitespace-nowrap">
+                                  {item.name}
+                                </span>
+                                <span className="font-mono tabular-nums text-[11px] font-bold text-[#B27219] whitespace-nowrap">
+                                  {item.cost === 0 ? '免费' : `${item.cost}币`}
+                                </span>
+                              </div>
+                              <span className="block text-[11px] text-[#786051] whitespace-nowrap truncate">{item.desc}</span>
                             </div>
-                            <span className="block text-[11px] text-[#786051] whitespace-nowrap truncate">{item.desc}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Rare Check-In Snacks Inventory Row */}
+                    {RARE_SNACKS.some((s) => (checkInSave.snackInventory[s.id] ?? 0) > 0) && (
+                      <div className="pt-2.5 border-t border-dashed border-[#DFD2BD] space-y-2">
+                        <div className="text-[11px] font-semibold text-[#B9503A]">
+                          稀有零食背包（签到获得）
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {RARE_SNACKS.filter((s) => (checkInSave.snackInventory[s.id] ?? 0) > 0).map(
+                            (snack) => (
+                              <button
+                                key={snack.id}
+                                type="button"
+                                onClick={() => handleFeedRareSnack(snack)}
+                                className="pixel-btn p-2 rounded-md bg-[#FFF6E6] flex items-center gap-2.5 text-left"
+                              >
+                                <ItemSprite kind={snack.id} size={32} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-xs font-semibold text-[#3B281E] truncate">
+                                      {snack.name}
+                                    </span>
+                                    <span className="font-mono tabular-nums text-[11px] font-bold text-[#B9503A]">
+                                      ×{checkInSave.snackInventory[snack.id]}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] text-[#786051] truncate">{snack.desc}</div>
+                                </div>
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1101,6 +1280,45 @@ function CatGameApp() {
                 </p>
               </div>
 
+              {/* Compact Daily Check-In Card */}
+              <div className={`pixel-panel p-4 flex items-center justify-between gap-3 ${checkInClaimedToday ? 'bg-[#F5F9F6]' : 'bg-[#FFF6E6]'}`}>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-pixel text-sm text-[#3B281E] flex items-center gap-1.5">
+                    <CalendarCheck className="w-4 h-4 text-[#E06D53] shrink-0" />
+                    <span className="truncate">
+                      {checkInClaimedToday
+                        ? `今日已签到 · 连续 ${checkInSave.consecutiveDays} 天`
+                        : `每日签到 · 第 ${nextCheckInDay} 天`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#786051] truncate">
+                    {checkInClaimedToday
+                      ? '去成长日记查看 7 日奖励进度'
+                      : `可领 +${DAILY_REWARDS[nextCheckInDay - 1]?.coins ?? 10} 小鱼币${DAILY_REWARDS[nextCheckInDay - 1]?.snackId ? ' 及稀有零食' : ''}`}
+                  </p>
+                </div>
+                {checkInClaimedToday ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setActiveTab('journal');
+                    }}
+                    className="text-xs font-semibold text-[#5C8F6A] hover:underline whitespace-nowrap shrink-0"
+                  >
+                    查看
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleClaimDaily}
+                    className="pixel-btn bg-[#E06D53] text-white text-xs font-semibold px-3 py-1.5 rounded-md whitespace-nowrap shrink-0"
+                  >
+                    领取
+                  </button>
+                )}
+              </div>
+
               {/* Compact Recent Interaction Log */}
               <div className="pixel-panel p-4 space-y-2.5">
                 <h2 className="font-pixel text-sm text-[#3B281E]">最近动态</h2>
@@ -1153,6 +1371,9 @@ function CatGameApp() {
             isSignedIn={Boolean(user)}
             cloudSaving={cloudSaving}
             lastCloudSyncLabel={lastCloudSyncLabel}
+            checkInClaimedToday={checkInClaimedToday}
+            checkInStreak={checkInSave.consecutiveDays}
+            onClaimDaily={handleClaimDaily}
             onSaveNow={() => void handleCloudSave(false)}
             onResetGame={handleResetGame}
             onOpenCollection={() => {

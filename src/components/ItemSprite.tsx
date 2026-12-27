@@ -1,7 +1,7 @@
-import type { CollectibleToyId, FoodId } from '../types/game';
+import type { CollectibleToyId, FoodId, RareSnackId } from '../types/game';
 
 interface ItemSpriteProps {
-  kind: FoodId | CollectibleToyId;
+  kind: FoodId | CollectibleToyId | RareSnackId;
   size?: number;
 }
 
@@ -134,6 +134,34 @@ export function ItemSprite({ kind, size = 32 }: ItemSpriteProps) {
           <rect x="7" y="12" width="18" height="3.5" rx="1.5" fill="#E397A8" stroke="#38221A" strokeWidth="1.8" />
           <rect x="14" y="7" width="4" height="5.5" fill="#D4B07A" stroke="#38221A" strokeWidth="1.6" />
           <ellipse cx="16" cy="6" rx="7" ry="2.6" fill="#FFFDF7" stroke="#38221A" strokeWidth="1.8" />
+        </svg>
+      );
+    case 'salmon':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <rect x="6" y="10" width="20" height="14" rx="3" fill="#F08B6C" stroke="#38221A" strokeWidth="2" />
+          <path d="M9 11L13 23M15 11L19 23M21 11L24 20" stroke="#FCD4C4" strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="8" y="8" width="16" height="3.5" rx="1.5" fill="#F8A88D" stroke="#38221A" strokeWidth="1.4" />
+        </svg>
+      );
+    case 'pudding':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <ellipse cx="16" cy="25" rx="11" ry="3.2" fill="#FFFDF7" stroke="#38221A" strokeWidth="1.8" />
+          <path d="M8.5 23L11 12.5C11.5 11 13.5 10 16 10C18.5 10 20.5 11 21 12.5L23.5 23H8.5Z" fill="#F6D078" stroke="#38221A" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M10.5 14C12 16 14 14 16 15.5C18 17 20 14.5 21.5 14L20.8 11.8C19.5 10.5 17.5 10 16 10C14.5 10 12.5 10.5 11.2 11.8L10.5 14Z" fill="#A65E38" stroke="#38221A" strokeWidth="1.5" />
+          <circle cx="16" cy="8.5" r="2.6" fill="#E05B6A" stroke="#38221A" strokeWidth="1.5" />
+        </svg>
+      );
+    case 'feast':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+          <ellipse cx="16" cy="23" rx="12.5" ry="4.5" fill="#F2C14E" stroke="#38221A" strokeWidth="2" />
+          <ellipse cx="16" cy="21.5" rx="10" ry="3.2" fill="#FFF7DF" />
+          <path d="M8 20C10 13 18 12 24 18C20 22 12 23 8 20Z" fill="#E06D53" stroke="#38221A" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M12 16C14.5 15 17 15 19.5 17" stroke="#FCD4C4" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+          <path d="M12 9L13 11.5L15.5 12L13 12.5L12 15L11 12.5L8.5 12L11 11.5Z" fill="#FFE28A" stroke="#38221A" strokeWidth="1" />
+          <path d="M22 7L22.8 9L25 9.5L22.8 10L22 12L21.2 10L19 9.5L21.2 9Z" fill="#FFE28A" stroke="#38221A" strokeWidth="0.9" />
         </svg>
       );
   }
